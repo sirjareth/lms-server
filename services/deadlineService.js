@@ -4,6 +4,8 @@ const Submission = require('../models/Submission');
 const CheckResult = require('../models/CheckResult');
 
 const deadlineClaims = new Map();
+const traineeSweepClaims = new Map();
+const traineeSweepCompletedAt = new Map();
 let sweepRunning = false;
 
 async function saveMissedDeadlineResult(submission) {
@@ -117,4 +119,34 @@ function startDeadlineMonitor(intervalMs = 60_000) {
   return setInterval(runSweep, intervalMs);
 }
 
-module.exports = { ensureDeadlineFailure, markExpiredActivitiesFailed, startDeadlineMonitor };
+async function ensureOverdueFailuresForTrainee(traineeId) {
+  const userKey = traineeId.toString();
+  const lastSweep = traineeSweepCompletedAt.get(userKey) || 0;
+  if (Date.now() - lastSweep < 60_000) return;
+  if (traineeSweepClaims.has(userKey)) return traineeSweepClaims.get(userKey);
+
+  const claim = (async () => {
+    const enrollments = await Enrollment.find({ user: traineeId, status: 'active' }).select('batch enrolledAt');
+    if (!enrollments.length) return;
+    const enrollmentByBatch = new Map(enrollments.map((enrollment) => [enrollment.batch.toString(), enrollment]));
+    const activities = await Activity.find({ dueAt: { $lte: new Date() } })
+      .populate({ path: 'session', select: 'batch' });
+
+    for (const activity of activities) {
+      const batchId = activity.session?.batch?.toString();
+      const enrollment = batchId ? enrollmentByBatch.get(batchId) : null;
+      if (enrollment) {
+        await ensureDeadlineFailure(activity._id, traineeId, activity.dueAt, enrollment.enrolledAt);
+      }
+    }
+    traineeSweepCompletedAt.set(userKey, Date.now());
+  })();
+
+  traineeSweepClaims.set(userKey, claim);
+  try {
+    await claim;
+  } finally {
+    traineeSweepClaims.delete(userKey);
+  }
+}
+module.exports = { ensureDeadlineFailure, ensureOverdueFailuresForTrainee, markExpiredActivitiesFailed, startDeadlineMonitor };

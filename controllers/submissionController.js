@@ -6,7 +6,7 @@ const Enrollment = require('../models/Enrollment');
 const { errorHandler } = require('../auth');
 const { processSubmission } = require('../services/checkerService');
 const { acquireCheckerLock, releaseCheckerLock, getCheckerStatus } = require('../services/checkerLockService');
-const { ensureDeadlineFailure } = require('../services/deadlineService');
+const { ensureDeadlineFailure, ensureOverdueFailuresForTrainee } = require('../services/deadlineService');
 
 function launchLockedCheck(submissionId) {
   processSubmission(submissionId)
@@ -91,6 +91,7 @@ module.exports.createSubmission = async (req, res) => {
 
 module.exports.getMySubmissions = async (req, res) => {
   try {
+    await ensureOverdueFailuresForTrainee(req.user.id);
     const submissions = await Submission.find({
       trainee: req.user.id
     }).sort({ attemptNo: -1 });
