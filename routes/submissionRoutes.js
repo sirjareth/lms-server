@@ -5,6 +5,7 @@ const { verify, verifyAdmin } = require("../auth");
 const router = express.Router();
 
 router.post("/", verify, submissionController.createSubmission);
+router.get("/checker-status", verify, submissionController.getCheckerStatus);
 router.get("/my-submissions", verify, submissionController.getMySubmissions);
 router.get("/my/activity/:activityId", verify, submissionController.getMySubmissions);
 router.get("/activity/:activityId", verify, verifyAdmin, submissionController.getActivitySubmissions);

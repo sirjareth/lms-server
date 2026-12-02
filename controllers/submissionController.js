@@ -5,7 +5,30 @@ const Session = require('../models/Session');
 const Enrollment = require('../models/Enrollment');
 const { errorHandler } = require('../auth');
 const { processSubmission } = require('../services/checkerService');
+const { acquireCheckerLock, releaseCheckerLock, getCheckerStatus } = require('../services/checkerLockService');
 
+function launchLockedCheck(submissionId) {
+  processSubmission(submissionId)
+    .catch(async (err) => {
+      console.error('[Auto-Checker Execution Error]:', err);
+      const checkedAt = new Date();
+      await Submission.findByIdAndUpdate(submissionId, { status: 'failed', gradeSource: 'auto', gradedBy: null, gradedAt: checkedAt });
+      await CheckResult.findOneAndUpdate(
+        { submission: submissionId },
+        { testsTotal: 0, testsPassed: 0, tests: [], errorType: 'error', outputLog: `Checker stopped unexpectedly: ${err.message}`, durationMs: 0, checkedAt },
+        { upsert: true }
+      );
+    })
+    .finally(() => releaseCheckerLock(submissionId).catch((err) => console.error('[Auto-Checker] Could not release global lock:', err)));
+}
+
+module.exports.getCheckerStatus = async (req, res) => {
+  try {
+    return res.status(200).send(await getCheckerStatus());
+  } catch (error) {
+    return errorHandler(error, req, res);
+  }
+};
 module.exports.createSubmission = async (req, res) => {
   try {
     const { activityId, githubUrl } = req.body;
@@ -37,7 +60,7 @@ module.exports.createSubmission = async (req, res) => {
 
     const nextAttemptNo = lastAttempt ? lastAttempt.attemptNo + 1 : 1;
 
-    const submission = await Submission.create({
+    const submission = new Submission({
       activity: activityId,
       trainee: traineeId,
       githubUrl,
@@ -45,11 +68,20 @@ module.exports.createSubmission = async (req, res) => {
       status: 'queued'
     });
 
-    // Run real auto-checker asynchronously in background
-    processSubmission(submission._id).catch(err => {
-      console.error("[Auto-Checker Execution Error]:", err);
-    });
+    const lockAcquired = await acquireCheckerLock(submission._id);
+    if (!lockAcquired) {
+      return res.status(409).send({ message: 'Another trainee activity is currently being checked. Please wait and try again.' });
+    }
 
+    try {
+      await submission.save();
+    } catch (saveError) {
+      await releaseCheckerLock(submission._id);
+      throw saveError;
+    }
+
+    // Run the single globally locked auto-checker asynchronously.
+    launchLockedCheck(submission._id);
     return res.status(201).send({ message: "Submission created and queued for checking", submission });
   } catch (error) {
     return errorHandler(error, req, res);
@@ -118,15 +150,22 @@ module.exports.recheckSubmission = async (req, res) => {
       return res.status(403).send({ message: "Access forbidden" });
     }
 
+    const lockAcquired = await acquireCheckerLock(submission._id);
+    if (!lockAcquired) {
+      return res.status(409).send({ message: 'Another trainee activity is currently being checked. Please wait and try again.' });
+    }
+
     submission.status = 'queued';
     submission.gradeSource = 'auto';
-    await submission.save();
+    try {
+      await submission.save();
+    } catch (saveError) {
+      await releaseCheckerLock(submission._id);
+      throw saveError;
+    }
 
-    // Re-run real auto-checker
-    processSubmission(submission._id).catch(err => {
-      console.error("[Auto-Checker Execution Error]:", err);
-    });
-
+    // Re-run under the same global checker lock.
+    launchLockedCheck(submission._id);
     return res.status(200).send({ message: "Re-queued for checking", submission });
   } catch (error) {
     return errorHandler(error, req, res);

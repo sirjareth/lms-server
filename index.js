@@ -18,6 +18,7 @@ const sessionRoutes = require("./routes/sessionRoutes");
 const activityRoutes = require("./routes/activityRoutes");
 const submissionRoutes = require("./routes/submissionRoutes");
 const dashboardRoutes = require("./routes/dashboardRoutes");
+const { recoverInterruptedChecks } = require("./services/checkerLockService");
 
 const app = express();
 
@@ -68,10 +69,20 @@ app.use(passport.session());
 // Database Connection
 mongoose.connect(process.env.MONGODB_STRING);
 
-mongoose.connection.once("open", () => {
+mongoose.connection.once("open", async () => {
   console.log("Now connected to MongoDB Atlas");
-});
+  try {
+    await recoverInterruptedChecks();
+  } catch (error) {
+    console.error("[Auto-Checker] Startup recovery failed:", error);
+  }
 
+  if (require.main === module) {
+    app.listen(process.env.PORT || 4000, () => {
+      console.log(`API is now online on port ${process.env.PORT || 4000}`);
+    });
+  }
+});
 // Routes
 app.use("/users", userRoutes);
 app.use("/batches", batchRoutes);
@@ -81,13 +92,6 @@ app.use("/activities", activityRoutes);
 app.use("/submissions", submissionRoutes);
 app.use("/dashboard", dashboardRoutes);
 
-// Server
-if (require.main === module) {
-  app.listen(process.env.PORT || 4000, () => {
-    console.log(
-      `API is now online on port ${process.env.PORT || 4000}`
-    );
-  });
-}
+// Server starts after MongoDB recovery completes.
 
 module.exports = { app, mongoose };
