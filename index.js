@@ -20,6 +20,7 @@ const submissionRoutes = require("./routes/submissionRoutes");
 const dashboardRoutes = require("./routes/dashboardRoutes");
 const { recoverInterruptedChecks } = require("./services/checkerLockService");
 const { startDeadlineMonitor } = require("./services/deadlineService");
+const { startPublicationMonitor } = require("./services/publicationService");
 
 const app = express();
 
@@ -80,6 +81,7 @@ mongoose.connection.once("open", async () => {
 
   if (require.main === module) {
     startDeadlineMonitor();
+    startPublicationMonitor();
     app.listen(process.env.PORT || 4000, () => {
       console.log(`API is now online on port ${process.env.PORT || 4000}`);
     });

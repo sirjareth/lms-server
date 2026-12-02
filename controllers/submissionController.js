@@ -37,9 +37,10 @@ module.exports.createSubmission = async (req, res) => {
 
     const activity = await Activity.findById(activityId).populate({
       path: 'session',
-      select: 'batch'
+      select: 'batch status'
     });
     if (!activity) return res.status(404).send({ message: "Activity not found" });
+    if (activity.session.status !== 'published') return res.status(404).send({ message: 'Activity not found' });
 
     // Check enrollment
     const enrollment = await Enrollment.findOne({

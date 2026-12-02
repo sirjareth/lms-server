@@ -21,7 +21,7 @@ module.exports.getTraineeDashboard = async (req, res) => {
       }
     }
 
-    const sessions = await Session.find({ batch: batchId }).sort({ order: 1 });
+    const sessions = await Session.find({ batch: batchId, $or: [{ status: 'published' }, { status: { $exists: false } }] }).sort({ order: 1 });
 
     let passedCount = 0;
     let totalActivities = 0;
@@ -100,7 +100,8 @@ module.exports.getTrainerDashboard = async (req, res) => {
     const totalStudents = await Enrollment.countDocuments({ batch: batchId, status: 'active' });
 
     const sessions = await Session.find({ batch: batchId }).sort({ order: 1 });
-    const activityIds = (await Activity.find({ session: { $in: sessions.map(s => s._id) } })).map(a => a._id);
+    const publishedSessionIds = sessions.filter((session) => session.status === 'published').map((session) => session._id);
+    const activityIds = (await Activity.find({ session: { $in: publishedSessionIds } })).map(a => a._id);
 
     // 2. Checking Now (Submissions in queued or checking status)
     const checkingNow = await Submission.countDocuments({

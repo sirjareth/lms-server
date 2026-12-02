@@ -9,6 +9,9 @@ module.exports.createActivity = async (req, res) => {
 
     const sessionDoc = await Session.findById(session);
     if (!sessionDoc) return res.status(404).send({ message: "Session not found" });
+    if (sessionDoc.status === 'scheduled' && dueAt && sessionDoc.publishAt >= new Date(dueAt)) {
+      return res.status(400).send({ message: 'Scheduled publication must be earlier than the activity due date.' });
+    }
 
     const activity = await Activity.create({
       session,
@@ -31,6 +34,7 @@ module.exports.getSessionActivity = async (req, res) => {
     const { sessionId } = req.params;
     const session = await Session.findById(sessionId);
     if (!session) return res.status(404).send({ message: "Session not found" });
+    if (!req.user.isAdmin && session.status !== 'published') return res.status(404).send({ message: 'Activity not found' });
 
     if (!req.user.isAdmin) {
       const activeEnrollment = await Enrollment.findOne({
@@ -62,6 +66,7 @@ module.exports.getActivity = async (req, res) => {
   try {
     const activity = await Activity.findById(req.params.id).populate('session');
     if (!activity) return res.status(404).send({ message: "Activity not found" });
+    if (!req.user.isAdmin && activity.session.status !== 'published') return res.status(404).send({ message: 'Activity not found' });
 
     if (!req.user.isAdmin) {
       const activeEnrollment = await Enrollment.findOne({
@@ -88,18 +93,24 @@ module.exports.getActivity = async (req, res) => {
 module.exports.updateActivity = async (req, res) => {
   try {
     const { title, type, instructions, dueAt, testSuite } = req.body;
-    const activity = await Activity.findByIdAndUpdate(
-      req.params.id,
-      { title, type, instructions, dueAt, testSuite },
-      { new: true, runValidators: true }
-    );
+    const activity = await Activity.findById(req.params.id).populate('session');
     if (!activity) return res.status(404).send({ message: "Activity not found" });
+
+    if (activity.session.status === 'scheduled' && dueAt && activity.session.publishAt >= new Date(dueAt)) {
+      return res.status(400).send({ message: 'Scheduled publication must be earlier than the activity due date.' });
+    }
+
+    activity.title = title;
+    activity.type = type;
+    activity.instructions = instructions;
+    activity.dueAt = dueAt;
+    activity.testSuite = testSuite;
+    await activity.save();
     return res.status(200).send({ message: "Activity updated successfully", activity });
   } catch (error) {
     return errorHandler(error, req, res);
   }
 };
-
 module.exports.deleteActivity = async (req, res) => {
   try {
     const activity = await Activity.findByIdAndDelete(req.params.id);

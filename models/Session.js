@@ -33,6 +33,17 @@ const sessionSchema = new mongoose.Schema({
 
   discussedAt: {
     type: Date
+  },
+
+  status: {
+    type: String,
+    enum: ['draft', 'scheduled', 'published'],
+    default: 'published',
+    index: true
+  },
+
+  publishAt: {
+    type: Date
   }
 }, { timestamps: true });
 

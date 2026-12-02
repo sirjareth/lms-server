@@ -74,11 +74,11 @@ async function markExpiredActivitiesFailed() {
   try {
     const now = new Date();
     const overdueActivities = await Activity.find({ dueAt: { $lte: now } })
-      .populate({ path: 'session', select: 'batch' });
+      .populate({ path: 'session', select: 'batch status' });
 
     for (const activity of overdueActivities) {
       const batchId = activity.session?.batch;
-      if (!batchId) continue;
+      if (!batchId || activity.session?.status !== 'published') continue;
 
       const enrollments = await Enrollment.find({
         batch: batchId,
@@ -130,9 +130,10 @@ async function ensureOverdueFailuresForTrainee(traineeId) {
     if (!enrollments.length) return;
     const enrollmentByBatch = new Map(enrollments.map((enrollment) => [enrollment.batch.toString(), enrollment]));
     const activities = await Activity.find({ dueAt: { $lte: new Date() } })
-      .populate({ path: 'session', select: 'batch' });
+      .populate({ path: 'session', select: 'batch status' });
 
     for (const activity of activities) {
+      if (activity.session?.status !== 'published') continue;
       const batchId = activity.session?.batch?.toString();
       const enrollment = batchId ? enrollmentByBatch.get(batchId) : null;
       if (enrollment) {
