@@ -13,7 +13,12 @@ const submissionSchema = new mongoose.Schema({
   },
   githubUrl: {
     type: String,
-    required: true
+    required: function() { return !this.deadlineMissed },
+    default: ''
+  },
+  deadlineMissed: {
+    type: Boolean,
+    default: false
   },
   commitSha: String,
   attemptNo: {

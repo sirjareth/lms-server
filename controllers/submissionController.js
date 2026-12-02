@@ -6,6 +6,7 @@ const Enrollment = require('../models/Enrollment');
 const { errorHandler } = require('../auth');
 const { processSubmission } = require('../services/checkerService');
 const { acquireCheckerLock, releaseCheckerLock, getCheckerStatus } = require('../services/checkerLockService');
+const { ensureDeadlineFailure } = require('../services/deadlineService');
 
 function launchLockedCheck(submissionId) {
   processSubmission(submissionId)
@@ -47,6 +48,8 @@ module.exports.createSubmission = async (req, res) => {
       status: 'active'
     });
     if (!enrollment) return res.status(403).send({ message: "Not actively enrolled in this batch" });
+    // If no attempt existed by the deadline, record the automatic failure first.
+    await ensureDeadlineFailure(activity._id, traineeId, activity.dueAt, enrollment.enrolledAt);
 
     // Check if latest attempt is still processing
     const lastAttempt = await Submission.findOne({
@@ -57,7 +60,6 @@ module.exports.createSubmission = async (req, res) => {
     if (lastAttempt && (lastAttempt.status === 'queued' || lastAttempt.status === 'checking')) {
       return res.status(409).send({ message: "Latest attempt is still processing" });
     }
-
     const nextAttemptNo = lastAttempt ? lastAttempt.attemptNo + 1 : 1;
 
     const submission = new Submission({
@@ -67,7 +69,6 @@ module.exports.createSubmission = async (req, res) => {
       attemptNo: nextAttemptNo,
       status: 'queued'
     });
-
     const lockAcquired = await acquireCheckerLock(submission._id);
     if (!lockAcquired) {
       return res.status(409).send({ message: 'Another trainee activity is currently being checked. Please wait and try again.' });

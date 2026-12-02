@@ -16,7 +16,7 @@ const checkResultSchema = new mongoose.Schema({
   }],
   errorType: {
     type: String,
-    enum: ['compile', 'timeout', 'clone_failed', 'error']
+    enum: ['compile', 'timeout', 'clone_failed', 'late', 'error']
   },
   outputLog: String,
   durationMs: Number,

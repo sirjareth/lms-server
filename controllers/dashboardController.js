@@ -131,17 +131,18 @@ module.exports.getTrainerDashboard = async (req, res) => {
         {
           $group: {
             _id: "$trainee",
-            latestStatus: { $first: "$status" }
+            latestStatus: { $first: "$status" },
+            deadlineMissed: { $first: "$deadlineMissed" }
           }
         }
       ]);
 
-      let submitted = submissions.length;
+      let submitted = submissions.filter(s => !s.deadlineMissed).length;
       let passed = submissions.filter(s => s.latestStatus === 'passed').length;
       let failed = submissions.filter(s => s.latestStatus === 'failed').length;
       let checking = submissions.filter(s => s.latestStatus === 'queued' || s.latestStatus === 'checking').length;
 
-      let passRateNum = submitted > 0 ? Math.round((passed / submitted) * 100) : 0;
+      let passRateNum = submissions.length > 0 ? Math.round((passed / submissions.length) * 100) : 0;
       let passRate = `${passRateNum}%`;
 
       return {
@@ -152,7 +153,7 @@ module.exports.getTrainerDashboard = async (req, res) => {
     }));
 
     // 4. Avg Pass Rate for Batch
-    const activitiesWithSubmissions = sessionStats.filter(s => s.activity && s.stats.submitted > 0);
+    const activitiesWithSubmissions = sessionStats.filter(s => s.activity && (s.stats.submitted > 0 || s.stats.failed > 0));
     const avgPassRateBatch = activitiesWithSubmissions.length > 0
         ? Math.round(activitiesWithSubmissions.reduce((acc, curr) => acc + curr.stats.passRateNum, 0) / activitiesWithSubmissions.length)
         : 0;
