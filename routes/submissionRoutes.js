@@ -8,9 +8,9 @@ router.post("/", verify, submissionController.createSubmission);
 router.get("/checker-status", verify, submissionController.getCheckerStatus);
 router.get("/my-submissions", verify, submissionController.getMySubmissions);
 router.get("/my/activity/:activityId", verify, submissionController.getMySubmissions);
-router.get("/activity/:activityId", verify, verifyAdmin, submissionController.getActivitySubmissions);
+router.get("/activity/:activityId", verify, submissionController.getActivitySubmissions);
 router.get("/:id/result", verify, submissionController.getSubmissionResult);
-router.patch("/:id/grade", verify, verifyAdmin, submissionController.gradeSubmission);
+router.patch("/:id/grade", verify, submissionController.gradeSubmission);
 router.post("/:id/recheck", verify, submissionController.recheckSubmission);
 
 module.exports = router;

@@ -8,6 +8,17 @@ const { processSubmission } = require('../services/checkerService');
 const { acquireCheckerLock, releaseCheckerLock, getCheckerStatus } = require('../services/checkerLockService');
 const { ensureDeadlineFailure, ensureOverdueFailuresForTrainee } = require('../services/deadlineService');
 
+async function canManageActivity(user, activityId) {
+  if (user?.isAdmin) return true;
+
+  const activity = await Activity.findById(activityId).populate({
+    path: 'session',
+    populate: { path: 'batch', select: 'trainers' }
+  });
+  const trainers = activity?.session?.batch?.trainers || [];
+  return trainers.some((trainer) => trainer?._id?.toString() === user?.id);
+}
+
 function launchLockedCheck(submissionId) {
   processSubmission(submissionId)
     .catch(async (err) => {
@@ -95,7 +106,9 @@ module.exports.getMySubmissions = async (req, res) => {
     await ensureOverdueFailuresForTrainee(req.user.id);
     const submissions = await Submission.find({
       trainee: req.user.id
-    }).sort({ attemptNo: -1 });
+    })
+      .populate('gradedBy', 'firstName lastName email')
+      .sort({ attemptNo: -1 });
     return res.status(200).send(submissions);
   } catch (error) {
     return errorHandler(error, req, res);
@@ -106,7 +119,8 @@ module.exports.getSubmissionResult = async (req, res) => {
   try {
     const submission = await Submission.findById(req.params.id)
       .populate('activity', '-testSuite')
-      .populate('trainee', 'firstName lastName email');
+      .populate('trainee', 'firstName lastName email')
+      .populate('gradedBy', 'firstName lastName email');
 
     if (!submission) return res.status(404).send({ message: "Submission not found" });
 
@@ -129,15 +143,25 @@ module.exports.gradeSubmission = async (req, res) => {
       return res.status(400).send({ message: 'status must be "passed" or "failed"' });
     }
 
-    const updated = await Submission.findByIdAndUpdate(
-      req.params.id,
-      { status, gradeSource: 'manual', gradedBy: req.user.id, gradedAt: new Date() },
-      { new: true }
-    );
+    const submission = await Submission.findById(req.params.id);
+    if (!submission) return res.status(404).send({ message: 'Submission not found' });
 
-    if (!updated) return res.status(404).send({ message: "Submission not found" });
+    if (!await canManageActivity(req.user, submission.activity)) {
+      return res.status(403).send({ message: 'You can only manually grade submissions for batches assigned to you.' });
+    }
 
-    return res.status(200).send({ message: "Submission graded", submission: updated });
+    if (submission.status === 'queued' || submission.status === 'checking') {
+      return res.status(409).send({ message: 'Wait for the automatic check to finish before manually grading this submission.' });
+    }
+
+    submission.status = status;
+    submission.gradeSource = 'manual';
+    submission.gradedBy = req.user.id;
+    submission.gradedAt = new Date();
+    await submission.save();
+    await submission.populate('gradedBy', 'firstName lastName email');
+
+    return res.status(200).send({ message: 'Submission graded', submission });
   } catch (error) {
     return errorHandler(error, req, res);
   }
@@ -177,8 +201,14 @@ module.exports.recheckSubmission = async (req, res) => {
 
 module.exports.getActivitySubmissions = async (req, res) => {
   try {
+    const allowed = await canManageActivity(req.user, req.params.activityId);
+    if (!allowed) {
+      return res.status(403).send({ message: 'You can only view submissions for batches assigned to you.' });
+    }
+
     const submissions = await Submission.find({ activity: req.params.activityId })
       .populate('trainee', 'firstName lastName email')
+      .populate('gradedBy', 'firstName lastName email')
       .sort({ submittedAt: -1 });
     return res.status(200).send(submissions);
   } catch (error) {
