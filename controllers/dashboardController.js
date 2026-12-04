@@ -109,11 +109,21 @@ module.exports.getTrainerDashboard = async (req, res) => {
         status: { $in: ['queued', 'checking'] }
     });
 
-    // 3. Total Failed attempts
-    const failedAttemptsTotal = await Submission.countDocuments({
-        activity: { $in: activityIds },
-        status: 'failed'
-    });
+    // Count only the latest attempt for each trainee/activity pair. Earlier
+    // failures no longer count after a later attempt has passed.
+    const failedAttemptGroups = await Submission.aggregate([
+      { $match: { activity: { $in: activityIds } } },
+      { $sort: { activity: 1, trainee: 1, attemptNo: -1, submittedAt: -1, _id: -1 } },
+      {
+        $group: {
+          _id: { activity: '$activity', trainee: '$trainee' },
+          latestStatus: { $first: '$status' }
+        }
+      },
+      { $match: { latestStatus: 'failed' } },
+      { $count: 'total' }
+    ]);
+    const failedAttemptsTotal = failedAttemptGroups[0]?.total || 0;
 
     const sessionStats = await Promise.all(sessions.map(async (session) => {
       const activity = await Activity.findOne({ session: session._id });
