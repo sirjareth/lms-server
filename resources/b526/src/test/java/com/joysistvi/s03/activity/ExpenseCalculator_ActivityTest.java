@@ -183,22 +183,30 @@ public class ExpenseCalculator_ActivityTest extends ConsoleTestBase {
                 "Missing " + itemName + " line. Display its label and calculated percentage."
         );
 
-        assertTrue(
-                line.contains("%"),
-                itemName + " is displayed, but the result is missing the % symbol: " + line
-        );
-
-        double actualPercentage = getDisplayedNumber(line);
+        Matcher percentageMatcher =
+                Pattern.compile("(-?\\d[\\d,]*(?:\\.\\d+)?)\\s*%").matcher(line);
 
         assertTrue(
-                !Double.isNaN(actualPercentage),
-                itemName + " line was found, but it has no readable percentage: " + line
+                percentageMatcher.find(),
+                itemName + " line is missing a percentage value with a % symbol: " + line
         );
+
+        double actualPercentage;
+        try {
+            actualPercentage = Double.parseDouble(
+                    percentageMatcher.group(1).replace(",", "")
+            );
+        } catch (NumberFormatException exception) {
+            throw new AssertionError(
+                    "Could not read the " + itemName + " percentage from: " + line
+            );
+        }
 
         assertTrue(
                 Math.abs(actualPercentage - expectedPercentage) < 0.01,
                 itemName + " percentage is incorrect. Expected "
                         + expectedPercentage + "% but found " + actualPercentage + "%."
         );
+
     }
 }
