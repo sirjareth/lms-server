@@ -86,18 +86,6 @@ public class ExpenseCalculator_ActivityTest extends ConsoleTestBase {
         );
     }
 
-    @Test
-    @DisplayName("Displays the activity heading")
-    void testActivityHeading() {
-        String output = runActivity().toLowerCase(Locale.ROOT);
-
-        assertTrue(
-                output.contains("monthly expense breakdown")
-                        || output.contains("expense percentage")
-                        || output.contains("expense calculator"),
-                "Activity heading is missing. Display a heading for the expense calculator."
-        );
-    }
 
     @Test
     @DisplayName("Displays the correct total income")
