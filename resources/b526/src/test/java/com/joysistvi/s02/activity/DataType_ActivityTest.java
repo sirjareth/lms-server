@@ -1,8 +1,9 @@
 package com.joysistvi.s02.activity;
 
-
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+
+import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -10,47 +11,87 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @DisplayName("DataType_Activity Test Suite")
 public class DataType_ActivityTest extends ConsoleTestBase {
 
-    @Test
-    @DisplayName("Should display primitive data type variables correctly")
-    void testPrimitiveDataTypesOutput() {
+    private String runActivity() {
         DataType_Activity.main(new String[]{});
+        return getOutput();
+    }
 
-        String output = getOutput();
-        assertFalse(output.isEmpty(), "Console output should not be empty.");
+    private void assertTypeAndValueDisplayed(String output, String type, String message) {
+        String regex = "(?im)^.*\\b" + Pattern.quote(type)
+                + "\\b.*[:=]\\s*\\S.*$";
 
         assertTrue(
-                output.toLowerCase().contains("age") || output.toLowerCase().contains("int"),
-                "Output should display integer or age variable values."
-        );
-        assertTrue(
-                output.toLowerCase().contains("price") || output.toLowerCase().contains("double") || output.toLowerCase().contains("float"),
-                "Output should display floating-point or price variable values."
+                Pattern.compile(regex).matcher(output).find(),
+                message
         );
     }
 
     @Test
-    @DisplayName("Should display character and boolean data types correctly")
-    void testCharAndBooleanOutput() {
-        DataType_Activity.main(new String[]{});
-
-        String output = getOutput();
-
-        assertTrue(
-                output.toLowerCase().contains("grade") || output.toLowerCase().contains("char") || output.toLowerCase().contains("true") || output.toLowerCase().contains("false"),
-                "Output should display character and boolean status values."
-        );
+    @DisplayName("Activity prints output")
+    void testOutputIsNotEmpty() {
+        assertFalse(runActivity().trim().isEmpty(), "Console output should not be empty.");
     }
 
     @Test
-    @DisplayName("Should display reference data types (String) correctly")
-    void testStringDataTypeOutput() {
-        DataType_Activity.main(new String[]{});
+    @DisplayName("Displays a labeled String value")
+    void testStringOutput() {
+        assertTypeAndValueDisplayed(runActivity(), "String",
+                "Display a String label and its value.");
+    }
 
-        String output = getOutput();
+    @Test
+    @DisplayName("Displays a labeled char value")
+    void testCharOutput() {
+        assertTypeAndValueDisplayed(runActivity(), "char",
+                "Display a char label and its value.");
+    }
 
-        assertTrue(
-                output.toLowerCase().contains("name") || output.toLowerCase().contains("string"),
-                "Output should display string or name variable values."
-        );
+    @Test
+    @DisplayName("Displays a labeled byte value")
+    void testByteOutput() {
+        assertTypeAndValueDisplayed(runActivity(), "byte",
+                "Display a byte label and its value.");
+    }
+
+    @Test
+    @DisplayName("Displays a labeled short value")
+    void testShortOutput() {
+        assertTypeAndValueDisplayed(runActivity(), "short",
+                "Display a short label and its value.");
+    }
+
+    @Test
+    @DisplayName("Displays a labeled int value")
+    void testIntOutput() {
+        assertTypeAndValueDisplayed(runActivity(), "int",
+                "Display an int label and its value.");
+    }
+
+    @Test
+    @DisplayName("Displays a labeled long value")
+    void testLongOutput() {
+        assertTypeAndValueDisplayed(runActivity(), "long",
+                "Display a long label and its value.");
+    }
+
+    @Test
+    @DisplayName("Displays a labeled float value")
+    void testFloatOutput() {
+        assertTypeAndValueDisplayed(runActivity(), "float",
+                "Display a float label and its value.");
+    }
+
+    @Test
+    @DisplayName("Displays a labeled double value")
+    void testDoubleOutput() {
+        assertTypeAndValueDisplayed(runActivity(), "double",
+                "Display a double label and its value.");
+    }
+
+    @Test
+    @DisplayName("Displays a labeled boolean value")
+    void testBooleanOutput() {
+        assertTypeAndValueDisplayed(runActivity(), "boolean",
+                "Display a boolean label and its value.");
     }
 }
