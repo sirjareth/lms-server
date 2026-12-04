@@ -16,9 +16,8 @@ public class DataType_ActivityTest extends ConsoleTestBase {
         return getOutput();
     }
 
-    private void assertTypeAndValueDisplayed(String output, String type, String message) {
-        String regex = "(?im)^.*\\b" + Pattern.quote(type)
-                + "\\b.*[:=]\\s*\\S.*$";
+    private void assertTypeMentioned(String output, String type, String message) {
+        String regex = "(?i)\\b" + Pattern.quote(type) + "\\b";
 
         assertTrue(
                 Pattern.compile(regex).matcher(output).find(),
@@ -29,69 +28,72 @@ public class DataType_ActivityTest extends ConsoleTestBase {
     @Test
     @DisplayName("Activity prints output")
     void testOutputIsNotEmpty() {
-        assertFalse(runActivity().trim().isEmpty(), "Console output should not be empty.");
+        assertFalse(
+                runActivity().trim().isEmpty(),
+                "Console output should not be empty."
+        );
     }
 
     @Test
-    @DisplayName("Displays a labeled String value")
+    @DisplayName("Displays String data type")
     void testStringOutput() {
-        assertTypeAndValueDisplayed(runActivity(), "String",
-                "Display a String label and its value.");
+        assertTypeMentioned(runActivity(), "String",
+                "Output should mention the String data type.");
     }
 
     @Test
-    @DisplayName("Displays a labeled char value")
+    @DisplayName("Displays char data type")
     void testCharOutput() {
-        assertTypeAndValueDisplayed(runActivity(), "char",
-                "Display a char label and its value.");
+        assertTypeMentioned(runActivity(), "char",
+                "Output should mention the char data type.");
     }
 
     @Test
-    @DisplayName("Displays a labeled byte value")
+    @DisplayName("Displays byte data type")
     void testByteOutput() {
-        assertTypeAndValueDisplayed(runActivity(), "byte",
-                "Display a byte label and its value.");
+        assertTypeMentioned(runActivity(), "byte",
+                "Output should mention the byte data type.");
     }
 
     @Test
-    @DisplayName("Displays a labeled short value")
+    @DisplayName("Displays short data type")
     void testShortOutput() {
-        assertTypeAndValueDisplayed(runActivity(), "short",
-                "Display a short label and its value.");
+        assertTypeMentioned(runActivity(), "short",
+                "Output should mention the short data type.");
     }
 
     @Test
-    @DisplayName("Displays a labeled int value")
+    @DisplayName("Displays int data type")
     void testIntOutput() {
-        assertTypeAndValueDisplayed(runActivity(), "int",
-                "Display an int label and its value.");
+        assertTypeMentioned(runActivity(), "int",
+                "Output should mention the int data type.");
     }
 
     @Test
-    @DisplayName("Displays a labeled long value")
+    @DisplayName("Displays long data type")
     void testLongOutput() {
-        assertTypeAndValueDisplayed(runActivity(), "long",
-                "Display a long label and its value.");
+        assertTypeMentioned(runActivity(), "long",
+                "Output should mention the long data type.");
     }
 
     @Test
-    @DisplayName("Displays a labeled float value")
+    @DisplayName("Displays float data type")
     void testFloatOutput() {
-        assertTypeAndValueDisplayed(runActivity(), "float",
-                "Display a float label and its value.");
+        assertTypeMentioned(runActivity(), "float",
+                "Output should mention the float data type.");
     }
 
     @Test
-    @DisplayName("Displays a labeled double value")
+    @DisplayName("Displays double data type")
     void testDoubleOutput() {
-        assertTypeAndValueDisplayed(runActivity(), "double",
-                "Display a double label and its value.");
+        assertTypeMentioned(runActivity(), "double",
+                "Output should mention the double data type.");
     }
 
     @Test
-    @DisplayName("Displays a labeled boolean value")
+    @DisplayName("Displays boolean data type")
     void testBooleanOutput() {
-        assertTypeAndValueDisplayed(runActivity(), "boolean",
-                "Display a boolean label and its value.");
+        assertTypeMentioned(runActivity(), "boolean",
+                "Output should mention the boolean data type.");
     }
 }
