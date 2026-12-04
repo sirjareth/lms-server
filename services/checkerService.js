@@ -19,6 +19,32 @@ if (!fs.existsSync(TEMP_DIR)) {
 /**
  * Runs a shell command as a Promise with a timeout limit.
  */
+function getExpectedActivityIdentity(testSuitePath) {
+  const normalizedPath = typeof testSuitePath === 'string' ? testSuitePath.replace(/\\/g, '/') : '';
+  const testFileName = path.posix.basename(normalizedPath);
+  const className = testFileName.replace(/Test\.java$/, '');
+  const packagePath = normalizedPath.match(/^src\/test\/java\/(.+)\/[^/]+$/)?.[1];
+
+  if (!className || className === testFileName || !packagePath) return null;
+
+  return {
+    className,
+    packageName: packagePath.split('/').join('.')
+  };
+}
+
+function getMissingExpectedActivityMessage(fullLog, identity) {
+  if (!identity || !fullLog) return '';
+
+  const missingSymbols = [...fullLog.matchAll(
+    /cannot find symbol[\s\S]{0,500}?symbol:\s*(?:class|variable)\s+([A-Za-z_$][\w$]*)/gi
+  )].map((match) => match[1]);
+
+  if (!missingSymbols.includes(identity.className)) return '';
+
+  return `Required activity class not found: ${identity.className}. Expected package: ${identity.packageName}.`;
+}
+
 function runCommand(command, cwd, timeoutMs = CHECKER_TIMEOUT_MS) {
   return new Promise((resolve) => {
     // Windows requires 'cmd /c' to run .cmd/.bat files like mvn
@@ -169,9 +195,17 @@ async function processSubmission(submissionId) {
       // If no XML found, check if it was a compilation error
       const isCompileError = runResult.error || runResult.stderr.includes('COMPILATION ERROR') || runResult.stdout.includes('BUILD FAILURE');
       const errorType = isCompileError ? 'compile' : 'error';
+      const fullBuildLog = `${runResult.stdout}\n${runResult.stderr}`;
+      const expectedActivity = getExpectedActivityIdentity(testSuitePath);
+      const missingActivityMessage = isCompileError
+        ? getMissingExpectedActivityMessage(fullBuildLog, expectedActivity)
+        : '';
 
       // Clean up the log output to be more readable for students/trainers
       let logOutput = runResult.stdout || runResult.stderr || 'Build failed before tests could run.';
+      if (missingActivityMessage) {
+        logOutput = `${missingActivityMessage}\n\n${logOutput}`;
+      }
       if (isCompileError) {
           // Extract just the compilation error section
           const compMatch = logOutput.match(/\[ERROR\] \/.*\.java:\[\d+,\d+\].*/g);
@@ -182,7 +216,10 @@ async function processSubmission(submissionId) {
           }
       }
 
-      await recordFailure(submission, errorType, logOutput, durationMs, runResult.stdout + '\n' + runResult.stderr);
+      const fullLogWithContext = missingActivityMessage
+        ? `${missingActivityMessage}\n\n${fullBuildLog}`
+        : fullBuildLog;
+      await recordFailure(submission, errorType, logOutput, durationMs, fullLogWithContext);
       return;
     }
 
