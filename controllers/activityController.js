@@ -5,7 +5,7 @@ const { errorHandler } = require('../auth');
 
 module.exports.createActivity = async (req, res) => {
   try {
-    const { session, title, type, instructions, dueAt, testSuite } = req.body;
+    const { session, title, type, checkingMethod, instructions, dueAt, testSuite } = req.body;
 
     const sessionDoc = await Session.findById(session);
     if (!sessionDoc) return res.status(404).send({ message: "Session not found" });
@@ -17,6 +17,7 @@ module.exports.createActivity = async (req, res) => {
       session,
       title,
       type,
+      checkingMethod: checkingMethod || 'auto',
       instructions,
       dueAt,
       testSuite
@@ -92,7 +93,7 @@ module.exports.getActivity = async (req, res) => {
 
 module.exports.updateActivity = async (req, res) => {
   try {
-    const { title, type, instructions, dueAt, testSuite } = req.body;
+    const { title, type, checkingMethod, instructions, dueAt, testSuite } = req.body;
     const activity = await Activity.findById(req.params.id).populate('session');
     if (!activity) return res.status(404).send({ message: "Activity not found" });
 
@@ -101,7 +102,8 @@ module.exports.updateActivity = async (req, res) => {
     }
 
     activity.title = title;
-    activity.type = type;
+    activity.type = type ?? activity.type;
+    activity.checkingMethod = checkingMethod ?? activity.checkingMethod ?? 'auto';
     activity.instructions = instructions;
     activity.dueAt = dueAt;
     activity.testSuite = testSuite;

@@ -16,6 +16,11 @@ const activitySchema = new mongoose.Schema({
     enum: ['activity', 'capstone', 'exam'],
     default: 'activity'
   },
+  checkingMethod: {
+    type: String,
+    enum: ['auto', 'manual'],
+    default: 'auto'
+  },
   instructions: {
     type: String
   },

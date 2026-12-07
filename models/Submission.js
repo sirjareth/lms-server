@@ -27,7 +27,7 @@ const submissionSchema = new mongoose.Schema({
   },
   status: {
     type: String,
-    enum: ['queued', 'checking', 'passed', 'failed', 'error'],
+    enum: ['queued', 'checking', 'pending_review', 'passed', 'failed', 'error'],
     default: 'queued'
   },
   gradeSource: {

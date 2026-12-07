@@ -74,13 +74,20 @@ module.exports.createSubmission = async (req, res) => {
     }
     const nextAttemptNo = lastAttempt ? lastAttempt.attemptNo + 1 : 1;
 
+    const isManualReview = activity.checkingMethod === 'manual';
     const submission = new Submission({
       activity: activityId,
       trainee: traineeId,
       githubUrl,
       attemptNo: nextAttemptNo,
-      status: 'queued'
+      status: isManualReview ? 'pending_review' : 'queued'
     });
+
+    if (isManualReview) {
+      await submission.save();
+      return res.status(201).send({ message: 'Submission received and waiting for trainer review', submission });
+    }
+
     const lockAcquired = await acquireCheckerLock(submission._id);
     if (!lockAcquired) {
       return res.status(409).send({ message: 'Another trainee activity is currently being checked. Please wait and try again.' });
@@ -175,6 +182,11 @@ module.exports.recheckSubmission = async (req, res) => {
 
     if (!req.user.isAdmin && submission.trainee.toString() !== req.user.id) {
       return res.status(403).send({ message: "Access forbidden" });
+    }
+
+    const activity = await Activity.findById(submission.activity);
+    if (activity?.checkingMethod === 'manual') {
+      return res.status(409).send({ message: 'This activity is manually checked. Submit the repository again to create a new review attempt.' });
     }
 
     const lockAcquired = await acquireCheckerLock(submission._id);
