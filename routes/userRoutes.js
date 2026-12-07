@@ -11,6 +11,7 @@ const passport = require("passport"); // oauth
 router.post("/register", userController.registerUser);
 router.post("/login", userController.loginUser);
 router.get("/details", verify, userController.getProfile);
+router.post("/activity", verify, userController.recordTraineeActivity);
 router.get("/", verify, verifyAdmin, userController.getAllUsers);
 router.patch("/:id/role", verify, verifyAdmin, userController.updateRole);
 router.patch("/:id/deactivate", verify, verifyAdmin, userController.deactivateUser);

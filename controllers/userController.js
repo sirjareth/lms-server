@@ -1,4 +1,5 @@
 const User = require("../models/User");
+const Enrollment = require("../models/Enrollment");
 const bcrypt = require("bcryptjs");
 const { createAccessToken, errorHandler } = require("../auth.js");
 
@@ -163,6 +164,22 @@ module.exports.deactivateUser = async (req, res) => {
       message: "User deactivated successfully",
       deactivatedUser
     });
+  } catch (error) {
+    return errorHandler(error, req, res);
+  }
+};
+
+
+module.exports.recordTraineeActivity = async (req, res) => {
+  try {
+    if (req.user.isAdmin) return res.status(200).send({ updated: 0 });
+
+    const result = await Enrollment.updateMany(
+      { user: req.user.id, status: "active" },
+      { $set: { lastActivityAt: new Date() } }
+    );
+
+    return res.status(200).send({ updated: result.modifiedCount || 0 });
   } catch (error) {
     return errorHandler(error, req, res);
   }

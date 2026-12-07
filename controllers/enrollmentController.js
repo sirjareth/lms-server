@@ -49,6 +49,7 @@ module.exports.enrollByEmail = async (req, res) => {
     let enrollment;
     if (existingEnrollment) {
       existingEnrollment.status = "active";
+      existingEnrollment.lastActivityAt = new Date();
       enrollment = await existingEnrollment.save();
     } else {
       enrollment = await Enrollment.create({ user: user._id, batch: batch._id, status: "active" });
@@ -97,10 +98,17 @@ module.exports.getBatchRoster = async (req, res) => {
 module.exports.updateEnrollmentStatus = async (req, res) => {
   try {
     const { status } = req.body;
+    if (!["active", "dropped", "completed"].includes(status)) {
+      return res.status(400).send({ message: "Choose a valid enrollment status." });
+    }
+
+    const update = { status };
+    if (status === "active") update.lastActivityAt = new Date();
+
     const updated = await Enrollment.findByIdAndUpdate(
       req.params.id,
-      { status },
-      { new: true }
+      { $set: update },
+      { new: true, runValidators: true }
     );
     if (!updated) {
       return res.status(404).send({ message: "Enrollment not found" });

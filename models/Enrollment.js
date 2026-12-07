@@ -19,6 +19,10 @@ const enrollmentSchema = new mongoose.Schema({
   enrolledAt: {
     type: Date,
     default: Date.now
+  },
+  lastActivityAt: {
+    type: Date,
+    default: Date.now
   }
 });
 
