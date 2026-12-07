@@ -23,7 +23,7 @@ async function dropInactiveTrainees() {
     const cutoff = new Date(now.getTime() - INACTIVITY_WINDOW_MS);
     const result = await Enrollment.updateMany(
       { ...traineeEnrollments, lastActivityAt: { $lt: cutoff } },
-      { $set: { status: 'dropped' } }
+      { $set: { status: 'dropped', dropReason: 'inactivity', droppedAt: now } }
     );
 
     if (result.modifiedCount) {

@@ -50,6 +50,8 @@ module.exports.enrollByEmail = async (req, res) => {
     if (existingEnrollment) {
       existingEnrollment.status = "active";
       existingEnrollment.lastActivityAt = new Date();
+      existingEnrollment.dropReason = undefined;
+      existingEnrollment.droppedAt = undefined;
       enrollment = await existingEnrollment.save();
     } else {
       enrollment = await Enrollment.create({ user: user._id, batch: batch._id, status: "active" });
@@ -103,11 +105,20 @@ module.exports.updateEnrollmentStatus = async (req, res) => {
     }
 
     const update = { status };
-    if (status === "active") update.lastActivityAt = new Date();
+    const updateOperation = { $set: update };
+    if (status === "active") {
+      update.lastActivityAt = new Date();
+      updateOperation.$unset = { dropReason: 1, droppedAt: 1 };
+    } else if (status === "dropped") {
+      update.dropReason = 'manual';
+      update.droppedAt = new Date();
+    } else {
+      updateOperation.$unset = { dropReason: 1, droppedAt: 1 };
+    }
 
     const updated = await Enrollment.findByIdAndUpdate(
       req.params.id,
-      { $set: update },
+      updateOperation,
       { new: true, runValidators: true }
     );
     if (!updated) {

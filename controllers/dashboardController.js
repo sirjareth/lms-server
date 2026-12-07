@@ -142,17 +142,11 @@ module.exports.getTrainerDashboard = async (req, res) => {
 
       if (!activity) return { session, activity: null, stats: emptyStats };
 
-      // Trainees who enroll after an activity's deadline are not counted as
-      // expected submitters for that activity.
-      const dueAt = activity.dueAt ? new Date(activity.dueAt) : null;
-      const eligibleThrough = dueAt && dueAt < new Date() ? dueAt : new Date();
+      // Keep the activity graph denominator aligned with the current active roster.
+      // Do not filter submissions by enrolledAt: late submissions remain valid attempts.
       const eligibleEnrollments = await Enrollment.find({
         batch: session.batch,
-        status: { $in: ['active', 'dropped', 'completed'] },
-        $or: [
-          { enrolledAt: { $lte: eligibleThrough } },
-          { enrolledAt: { $exists: false } }
-        ]
+        status: 'active'
       }).select('user').lean();
       const eligibleTraineeIds = eligibleEnrollments.map((enrollment) => enrollment.user);
 
@@ -175,6 +169,7 @@ module.exports.getTrainerDashboard = async (req, res) => {
       const manualReview = submittedAttempts.filter((submission) => submission.latestStatus === 'pending_review').length;
       const checkerError = submittedAttempts.filter((submission) => submission.latestStatus === 'error').length;
       const submitted = submittedAttempts.length;
+      const eligible = eligibleEnrollments.length;
       const graded = passed + failed;
       const passRateNum = graded > 0 ? Math.round((passed / graded) * 100) : 0;
 
@@ -182,9 +177,9 @@ module.exports.getTrainerDashboard = async (req, res) => {
         session,
         activity: { id: activity._id, title: activity.title, type: activity.type, checkingMethod: activity.checkingMethod || 'auto' },
         stats: {
-          eligible: eligibleEnrollments.length,
+          eligible,
           submitted,
-          notSubmitted: Math.max(0, eligibleEnrollments.length - submitted),
+          notSubmitted: Math.max(0, eligible - submitted),
           passed,
           failed,
           checking,

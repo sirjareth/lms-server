@@ -23,7 +23,12 @@ const enrollmentSchema = new mongoose.Schema({
   lastActivityAt: {
     type: Date,
     default: Date.now
-  }
+  },
+  dropReason: {
+    type: String,
+    enum: ['inactivity', 'manual']
+  },
+  droppedAt: Date
 });
 
 // Unique index on user + batch
