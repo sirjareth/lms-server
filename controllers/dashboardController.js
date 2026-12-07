@@ -127,47 +127,84 @@ module.exports.getTrainerDashboard = async (req, res) => {
 
     const sessionStats = await Promise.all(sessions.map(async (session) => {
       const activity = await Activity.findOne({ session: session._id });
-      if (!activity) {
-        return {
-          session,
-          activity: null,
-          stats: { submitted: 0, passed: 0, failed: 0, checking: 0, passRate: "0%", passRateNum: 0 }
-        };
-      }
+      const emptyStats = {
+        eligible: 0,
+        submitted: 0,
+        notSubmitted: 0,
+        passed: 0,
+        failed: 0,
+        checking: 0,
+        manualReview: 0,
+        checkerError: 0,
+        passRate: '0%',
+        passRateNum: 0
+      };
 
-      // Get all latest attempts per trainee for this activity
-      const submissions = await Submission.aggregate([
-        { $match: { activity: activity._id } },
-        { $sort: { trainee: 1, attemptNo: -1 } },
+      if (!activity) return { session, activity: null, stats: emptyStats };
+
+      // Trainees who enroll after an activity's deadline are not counted as
+      // expected submitters for that activity.
+      const dueAt = activity.dueAt ? new Date(activity.dueAt) : null;
+      const eligibleThrough = dueAt && dueAt < new Date() ? dueAt : new Date();
+      const eligibleEnrollments = await Enrollment.find({
+        batch: session.batch,
+        status: { $in: ['active', 'dropped', 'completed'] },
+        $or: [
+          { enrolledAt: { $lte: eligibleThrough } },
+          { enrolledAt: { $exists: false } }
+        ]
+      }).select('user').lean();
+      const eligibleTraineeIds = eligibleEnrollments.map((enrollment) => enrollment.user);
+
+      const submissions = eligibleTraineeIds.length > 0 ? await Submission.aggregate([
+        { $match: { activity: activity._id, trainee: { $in: eligibleTraineeIds } } },
+        { $sort: { trainee: 1, attemptNo: -1, submittedAt: -1, _id: -1 } },
         {
           $group: {
-            _id: "$trainee",
-            latestStatus: { $first: "$status" },
-            deadlineMissed: { $first: "$deadlineMissed" }
+            _id: '$trainee',
+            latestStatus: { $first: '$status' },
+            deadlineMissed: { $first: '$deadlineMissed' }
           }
         }
-      ]);
+      ]) : [];
 
-      let submitted = submissions.filter(s => !s.deadlineMissed).length;
-      let passed = submissions.filter(s => s.latestStatus === 'passed').length;
-      let failed = submissions.filter(s => s.latestStatus === 'failed').length;
-      let checking = submissions.filter(s => s.latestStatus === 'queued' || s.latestStatus === 'checking').length;
-
-      let passRateNum = submissions.length > 0 ? Math.round((passed / submissions.length) * 100) : 0;
-      let passRate = `${passRateNum}%`;
+      const submittedAttempts = submissions.filter((submission) => !submission.deadlineMissed);
+      const passed = submittedAttempts.filter((submission) => submission.latestStatus === 'passed').length;
+      const failed = submittedAttempts.filter((submission) => submission.latestStatus === 'failed').length;
+      const checking = submittedAttempts.filter((submission) => ['queued', 'checking'].includes(submission.latestStatus)).length;
+      const manualReview = submittedAttempts.filter((submission) => submission.latestStatus === 'pending_review').length;
+      const checkerError = submittedAttempts.filter((submission) => submission.latestStatus === 'error').length;
+      const submitted = submittedAttempts.length;
+      const graded = passed + failed;
+      const passRateNum = graded > 0 ? Math.round((passed / graded) * 100) : 0;
 
       return {
         session,
-        activity: { id: activity._id, title: activity.title, type: activity.type },
-        stats: { submitted, passed, failed, checking, passRate, passRateNum }
+        activity: { id: activity._id, title: activity.title, type: activity.type, checkingMethod: activity.checkingMethod || 'auto' },
+        stats: {
+          eligible: eligibleEnrollments.length,
+          submitted,
+          notSubmitted: Math.max(0, eligibleEnrollments.length - submitted),
+          passed,
+          failed,
+          checking,
+          manualReview,
+          checkerError,
+          passRate: `${passRateNum}%`,
+          passRateNum
+        }
       };
     }));
 
     // 4. Avg Pass Rate for Batch
-    const activitiesWithSubmissions = sessionStats.filter(s => s.activity && (s.stats.submitted > 0 || s.stats.failed > 0));
+    const activitiesWithSubmissions = sessionStats.filter((item) => (
+      item.activity
+      && (item.session.status === 'published' || !item.session.status)
+      && item.stats.passed + item.stats.failed > 0
+    ));
     const avgPassRateBatch = activitiesWithSubmissions.length > 0
-        ? Math.round(activitiesWithSubmissions.reduce((acc, curr) => acc + curr.stats.passRateNum, 0) / activitiesWithSubmissions.length)
-        : 0;
+      ? Math.round(activitiesWithSubmissions.reduce((sum, item) => sum + item.stats.passRateNum, 0) / activitiesWithSubmissions.length)
+      : 0;
 
     return res.status(200).send({
       batchId,
