@@ -1,4 +1,4 @@
-﻿package com.joysistvi.s13.activity;
+package com.joysistvi.s13.activity;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
