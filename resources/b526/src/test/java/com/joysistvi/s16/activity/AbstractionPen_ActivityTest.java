@@ -95,7 +95,7 @@ public class AbstractionPen_ActivityTest {
         Object ballpen = make(type("Ballpen"),
                 new Class<?>[]{String.class, String.class, double.class, double.class},
                 "Pilot", "Black", 20.0, 1.0);
-        assertEquals("Writing \"Hello\" with a pen.", capture(() -> one.invoke(ballpen)).trim());
+        assertEquals("Writing \"Hello\" with a pen.", capture(() -> one.invoke(ballpen, "Hello")).trim());
         assertEquals("Writing \"Hello\" in Blue ink with a pen.",
                 capture(() -> two.invoke(ballpen, "Hello", "Blue")).trim());
         assertEquals("Storing the pen in the pencil case.",
