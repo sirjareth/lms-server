@@ -133,8 +133,10 @@ public class TodoManager_ActivityTest {
         String output = run("1\nBuy milk\n2\n3\n1\nBuy bread\n2\n0\n");
         assertTrue(output.contains("Buy milk"), "The added task should appear when the list is viewed.");
         assertTrue(output.contains("Buy bread"), "The updated task text should appear.");
-        assertTrue(Pattern.compile("(?m)^\\s*1[.)]?\\s+Buy bread\\s*$").matcher(output).find(),
-                "Updated task 1 should still be displayed as task number 1.");
+        boolean updatedTaskIsNumberedFirst = Pattern.compile("(?im)^.*\\b1\\b.*\\bBuy\\s+bread\\b.*$")
+                .matcher(output).find();
+        assertTrue(updatedTaskIsNumberedFirst,
+                "Updated task 1 should be displayed with number 1; the separator and surrounding labels may vary.");
         assertTrue(output.contains("Task added."), "The add operation should confirm its result.");
         assertTrue(output.contains("Task updated."), "The update operation should confirm its result.");
     }
