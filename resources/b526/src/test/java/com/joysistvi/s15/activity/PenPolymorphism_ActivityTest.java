@@ -12,6 +12,11 @@ import java.lang.reflect.Modifier;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -85,10 +90,32 @@ public class PenPolymorphism_ActivityTest {
         Class<?> mainClass = requireClass("Main");
         Method mainMethod = requirePublicMethod(mainClass, "main", String[].class);
         assertTrue(Modifier.isStatic(mainMethod.getModifiers()), "Main.main(String[]) must be static.");
+        PrintStream originalOut = System.out;
+        ExecutorService executor = Executors.newSingleThreadExecutor(task -> {
+            Thread thread = new Thread(task, "student-main-check");
+            thread.setDaemon(true);
+            return thread;
+        });
         try {
-            return captureOutput(() -> mainMethod.invoke(null, (Object) new String[]{}));
-        } catch (InvocationTargetException error) {
-            throw new AssertionError("Main.main() failed.", error.getCause());
+            return executor.submit(() -> captureOutput(() -> mainMethod.invoke(null, (Object) new String[]{})))
+                    .get(10, TimeUnit.SECONDS);
+        } catch (TimeoutException error) {
+            throw new AssertionError(
+                    "Main.main() did not finish within 10 seconds. It should not wait for terminal input or loop forever.",
+                    error
+            );
+        } catch (ExecutionException error) {
+            Throwable cause = error.getCause();
+            if (cause instanceof Exception exception) {
+                throw exception;
+            }
+            if (cause instanceof Error reportedError) {
+                throw reportedError;
+            }
+            throw new AssertionError("Main.main() failed.", cause);
+        } finally {
+            executor.shutdownNow();
+            System.setOut(originalOut);
         }
     }
 
