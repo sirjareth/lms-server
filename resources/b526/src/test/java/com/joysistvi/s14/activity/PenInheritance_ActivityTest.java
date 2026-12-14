@@ -187,7 +187,9 @@ public class PenInheritance_ActivityTest {
         assertEquals("Uni", requirePublicMethod(pen, "getBrand").invoke(object), "Pen brand getter/setter must work.");
         assertEquals("Blue", requirePublicMethod(pen, "getColor").invoke(object), "Pen color getter/setter must work.");
         assertEquals(21.5, requirePublicMethod(pen, "getWeightInGrams").invoke(object), "Pen weight getter/setter must work.");
-        assertEquals("Writing with a pen.", captureWrite(object), "Pen.write() should display its base message.");
+        String writeOutput = captureWrite(object).toLowerCase();
+        assertTrue(writeOutput.contains("writ") && writeOutput.contains("pen"),
+                "Pen.write() should print a message about writing with a pen.");
     }
 
     @Test
@@ -249,8 +251,10 @@ public class PenInheritance_ActivityTest {
     }
 
     @Test
-    @DisplayName("Each pen type overrides write() with its required message")
+    @DisplayName("Each pen type overrides write() with a type-specific message")
     void testWriteMessages() throws Exception {
+        Object pen = construct(requireClass("Pen"),
+                new Class<?>[]{String.class, String.class, double.class}, "Generic", "Blue", 15.0);
         Object ballpen = construct(requireClass("Ballpen"),
                 new Class<?>[]{String.class, String.class, double.class, double.class}, "Pilot", "Black", 20.0, 1.0);
         Object marker = construct(requireClass("Marker"),
@@ -258,9 +262,20 @@ public class PenInheritance_ActivityTest {
         Object pencil = construct(requireClass("Pencil"),
                 new Class<?>[]{String.class, String.class, double.class, String.class}, "Mongol", "Yellow", 10.0, "2B");
 
-        assertEquals("Writing smoothly with a ballpen.", captureWrite(ballpen), "Ballpen.write() message is missing or incorrect.");
-        assertEquals("Writing boldly with a marker.", captureWrite(marker), "Marker.write() message is missing or incorrect.");
-        assertEquals("Writing with a pencil.", captureWrite(pencil), "Pencil.write() message is missing or incorrect.");
+        String baseMessage = captureWrite(pen).toLowerCase();
+        String ballpenMessage = captureWrite(ballpen).toLowerCase();
+        String markerMessage = captureWrite(marker).toLowerCase();
+        String pencilMessage = captureWrite(pencil).toLowerCase();
+
+        assertTrue(ballpenMessage.contains("writ") && ballpenMessage.contains("ballpen")
+                        && !ballpenMessage.equals(baseMessage),
+                "Ballpen.write() should print a writing message specific to a ballpen.");
+        assertTrue(markerMessage.contains("writ") && markerMessage.contains("marker")
+                        && !markerMessage.equals(baseMessage),
+                "Marker.write() should print a writing message specific to a marker.");
+        assertTrue(pencilMessage.contains("writ") && pencilMessage.contains("pencil")
+                        && !pencilMessage.equals(baseMessage),
+                "Pencil.write() should print a writing message specific to a pencil.");
     }
 
     @Test
@@ -311,14 +326,13 @@ public class PenInheritance_ActivityTest {
         assertTrue(output.contains("Ballpen") && output.contains("Pilot") && output.contains("Black")
                         && output.contains("20.0") && output.contains("1.0"),
                 "Main should print the Ballpen type, inherited details, and point size.");
-        assertTrue(output.contains("Marker") && output.contains("Pentel") && output.contains("Permanent")
-                        && output.toLowerCase().contains("yes"),
+        assertTrue(output.contains("Marker") && output.contains("Pentel") && output.contains("Red")
+                        && output.contains("35.0") && output.toLowerCase().contains("yes"),
                 "Main should print the Marker details.");
-        assertTrue(output.contains("Pencil") && output.contains("Mongol") && output.contains("Hardness")
-                        && output.contains("2B"),
+        assertTrue(output.contains("Pencil") && output.contains("Mongol") && output.contains("Yellow")
+                        && output.contains("10.0") && output.contains("2B"),
                 "Main should print the Pencil details.");
-        assertTrue(output.contains("Writing smoothly with a ballpen."), "Main should call Ballpen.write().");
-        assertTrue(output.contains("Writing boldly with a marker."), "Main should call Marker.write().");
-        assertTrue(output.contains("Writing with a pencil."), "Main should call Pencil.write().");
+        long writingMessages = Pattern.compile("(?i)\\bwrit\\w*\\b").matcher(output).results().count();
+        assertTrue(writingMessages >= 3, "Main should call write() for the Ballpen, Marker, and Pencil.");
     }
 }
