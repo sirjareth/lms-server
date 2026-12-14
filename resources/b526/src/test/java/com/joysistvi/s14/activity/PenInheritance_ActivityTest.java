@@ -308,9 +308,9 @@ public class PenInheritance_ActivityTest {
     void testMainOutput() throws Exception {
         String output = runMain();
         assertNotNull(output);
-        assertTrue(output.contains("Ballpen") && output.contains("Pilot") && output.contains("Point Size")
-                        && output.contains("1.0"),
-                "Main should print the Ballpen details.");
+        assertTrue(output.contains("Ballpen") && output.contains("Pilot") && output.contains("Black")
+                        && output.contains("20.0") && output.contains("1.0"),
+                "Main should print the Ballpen type, inherited details, and point size.");
         assertTrue(output.contains("Marker") && output.contains("Pentel") && output.contains("Permanent")
                         && output.toLowerCase().contains("yes"),
                 "Main should print the Marker details.");
