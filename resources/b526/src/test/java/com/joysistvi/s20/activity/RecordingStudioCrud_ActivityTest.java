@@ -15,13 +15,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @DisplayName("S20 Recording Studio Albums and Songs")
 class RecordingStudioCrud_ActivityTest {
     private static final Path SOURCE_FILE = Path.of(
-            "src/main/java/com/joysistvi/s20/discussion/Main.java"
+            "src/main/java/com/joysistvi/s20/activity/Main.java"
     );
 
     private String source() throws Exception {
         assertTrue(Files.isRegularFile(SOURCE_FILE),
                 "Main.java was not found at " + SOURCE_FILE
-                        + ". Check the package com.joysistvi.s20.discussion and filename Main.java.");
+                        + ". Check the package com.joysistvi.s20.activity and filename Main.java.");
         String text = Files.readString(SOURCE_FILE).replaceAll("(?s)/\\*.*?\\*/", " ");
         return text.replaceAll("(?m)//.*$", " ");
     }
@@ -73,27 +73,40 @@ class RecordingStudioCrud_ActivityTest {
         body(source, name, params(types));
     }
 
+    private String existingMethodName(String source, String singular, String plural, String types) {
+        String parameterPattern = params(types);
+        for (String name : new String[]{plural, singular}) {
+            Pattern declaration = Pattern.compile("(?s)\\b(?:public|protected|private)?\\s*static\\s+void\\s+"
+                    + Pattern.quote(name) + "\\s*\\(" + parameterPattern + "\\)\\s*\\{");
+            if (declaration.matcher(source).find()) return name;
+        }
+        assertTrue(false, "Add either Main." + singular + "(" + types + ") or Main." + plural
+                + "(" + types + "); both singular and plural method names are accepted.");
+        return singular;
+    }
+
     @Test
     @DisplayName("Uses the specified package, Main class, and required methods")
     void requiredPackageClassAndMethods() throws Exception {
         String text = source();
-        assertTrue(Pattern.compile("(?m)^\\s*package\\s+com\\.joysistvi\\.s20\\.discussion\\s*;")
+        assertTrue(Pattern.compile("(?m)^\\s*package\\s+com\\.joysistvi\\.s20\\.activity\\s*;")
                         .matcher(text).find(),
-                "Use package com.joysistvi.s20.discussion in Main.java.");
+                "Use package com.joysistvi.s20.activity in Main.java.");
         assertTrue(Pattern.compile("\\bclass\\s+Main\\b").matcher(text).find(),
                 "The activity requires a class named Main.");
 
         String[][] required = {
-                {"viewAllAlbums", ""}, {"viewAllArchivedAlbums", ""},
+                {"viewAllAlbums", ""}, {"viewArchivedAlbums", ""},
                 {"createAlbum", "String,int,int"}, {"updateAlbum", "int,String,int,int"},
                 {"deleteAlbum", "int"}, {"archiveAlbum", "int"}, {"restoreAlbum", "int"},
-                {"searchAlbum", "String"},
-                {"viewAllSongs", ""}, {"viewAllArchivedSongs", ""},
+                {"viewAllSongs", ""}, {"viewArchivedSongs", ""},
                 {"createSong", "String,String,String,int"},
                 {"updateSong", "int,String,String,String,int"}, {"deleteSong", "int"},
-                {"archiveSong", "int"}, {"restoreSong", "int"}, {"searchSong", "String"}
+                {"archiveSong", "int"}, {"restoreSong", "int"}
         };
         for (String[] item : required) requireMethod(text, item[0], item[1]);
+        existingMethodName(text, "searchAlbum", "searchAlbums", "String");
+        existingMethodName(text, "searchSong", "searchSongs", "String");
     }
 
     @Test
@@ -103,13 +116,14 @@ class RecordingStudioCrud_ActivityTest {
         String read = body(text, "viewAllAlbums", params(""));
         contains(read, "viewAllAlbums", "select", "albums", "artists", "join", "artist_id", "executequery");
 
-        String archived = body(text, "viewAllArchivedAlbums", params(""));
-        contains(archived, "viewAllArchivedAlbums", "select", "albums", "is_archived", "executequery");
+        String archived = body(text, "viewArchivedAlbums", params(""));
+        contains(archived, "viewArchivedAlbums", "select", "albums", "is_archived", "executequery");
         assertTrue(Pattern.compile("is_archived\\s*=\\s*1").matcher(archived).find(),
                 "Archived album listing should filter for is_archived = 1.");
 
-        String search = body(text, "searchAlbum", params("String"));
-        contains(search, "searchAlbum", "albums", "like", "preparestatement", "executequery");
+        String searchName = existingMethodName(text, "searchAlbum", "searchAlbums", "String");
+        String search = body(text, searchName, params("String"));
+        contains(search, searchName, "albums", "like", "preparestatement", "executequery");
 
         checkMutation(text, "createAlbum", params("String,int,int"), "insert", "albums", "name", "year", "artist_id");
         checkMutation(text, "updateAlbum", params("int,String,int,int"), "update", "albums", "name", "year", "artist_id", "where", "id");
@@ -125,13 +139,14 @@ class RecordingStudioCrud_ActivityTest {
         String read = body(text, "viewAllSongs", params(""));
         contains(read, "viewAllSongs", "select", "songs", "albums", "join", "album_id", "executequery");
 
-        String archived = body(text, "viewAllArchivedSongs", params(""));
-        contains(archived, "viewAllArchivedSongs", "select", "songs", "is_archived", "executequery");
+        String archived = body(text, "viewArchivedSongs", params(""));
+        contains(archived, "viewArchivedSongs", "select", "songs", "is_archived", "executequery");
         assertTrue(Pattern.compile("is_archived\\s*=\\s*1").matcher(archived).find(),
                 "Archived song listing should filter for is_archived = 1.");
 
-        String search = body(text, "searchSong", params("String"));
-        contains(search, "searchSong", "songs", "like", "preparestatement", "executequery");
+        String searchName = existingMethodName(text, "searchSong", "searchSongs", "String");
+        String search = body(text, searchName, params("String"));
+        contains(search, searchName, "songs", "like", "preparestatement", "executequery");
 
         checkMutation(text, "createSong", params("String,String,String,int"), "insert", "songs", "title", "genre", "length", "album_id");
         checkMutation(text, "updateSong", params("int,String,String,String,int"), "update", "songs", "title", "genre", "length", "album_id", "where", "id");
