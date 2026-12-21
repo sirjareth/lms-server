@@ -1,4 +1,4 @@
-﻿package com.joysistvi.s22.activity;
+package com.joysistvi.s22.activity;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -11,7 +11,7 @@ import java.util.regex.Pattern;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Static checks for Playlist structure and wiring. No app launch or live database connection is used. */
-@DisplayName("CSP1 S04 Playlist Entity")
+@DisplayName("CSP1 S22 Playlist Entity")
 class Playlist_ActivityTest {
     private static final String ROOT = "src/main/java/com/joysistvi/recordingapp/";
 
@@ -62,9 +62,15 @@ class Playlist_ActivityTest {
         String literalCondition = "is_archived\\s*=\\s*" + value + "\\b";
         String parameterCondition = "is_archived\\s*=\\s*\\?";
         String boundValue = "(?s).*?\\.setInt\\s*\\(\\s*\\d+\\s*,\\s*" + value + "\\s*\\).*";
+        String booleanValue = value == 1 ? "true" : "false";
+        String booleanBinding = "(?s).*?\\.setBoolean\\s*\\(\\s*\\d+\\s*,\\s*archived\\s*\\).*";
+        String booleanHelperCall = "(?s).*?findByArchivedStatus\\s*\\(\\s*" + booleanValue + "\\s*\\).*";
         return Pattern.compile(literalCondition).matcher(source).find()
                 || (Pattern.compile(parameterCondition).matcher(source).find()
-                && Pattern.compile(boundValue).matcher(source).matches());
+                && Pattern.compile(boundValue).matcher(source).matches())
+                || (Pattern.compile(parameterCondition).matcher(source).find()
+                && Pattern.compile(booleanBinding).matcher(source).matches()
+                && Pattern.compile(booleanHelperCall).matcher(source).matches());
     }
 
     @Test
