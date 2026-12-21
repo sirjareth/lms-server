@@ -52,9 +52,18 @@ function runCommand(command, cwd, timeoutMs = CHECKER_TIMEOUT_MS) {
     console.log(`[Auto-Checker] Executing: ${finalCommand} in ${cwd}`);
 
     exec(finalCommand, { cwd, timeout: timeoutMs }, (error, stdout, stderr) => {
-      // Log bits of output for debugging
-      if (stdout) console.log(`[Auto-Checker] STDOUT: ${stdout.substring(0, 500)}`);
-      if (stderr) console.log(`[Auto-Checker] STDERR: ${stderr.substring(0, 500)}`);
+      // Keep the start and end of Maven output. Build failures are reported near
+      // the end, so logging only the first 500 characters hides the useful error.
+      const logCommandOutput = (label, output) => {
+        if (!output) return;
+        const maxChars = 12000;
+        const excerpt = output.length > maxChars
+          ? `${output.substring(0, 1500)}\n... [middle omitted] ...\n${output.slice(-maxChars + 1500)}`
+          : output;
+        console.log(`[Auto-Checker] ${label}: ${excerpt}`);
+      };
+      logCommandOutput('STDOUT', stdout || '');
+      logCommandOutput('STDERR', stderr || '');
       resolve({
         error,
         stdout: stdout || '',
